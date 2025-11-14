@@ -1,0 +1,13 @@
+[package]
+name = "relay-timeout-test"
+version = "0.1.0"
+edition = "2021"
+
+# This prevents cargo from treating this as part of the parent workspace
+[workspace]
+
+[dependencies]
+nostr-sdk = "0.44.0"
+tokio = { version = "1.46.1", features = ["full"] }
+futures = "0.3.31"
+anyhow = "1.0.98"
