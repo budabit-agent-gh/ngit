@@ -6,8 +6,8 @@
 
 use core::str;
 use std::{
-    collections::hash_map::DefaultHasher,
     collections::HashSet,
+    collections::hash_map::DefaultHasher,
     env,
     fs::create_dir_all,
     hash::{Hash, Hasher},
@@ -22,8 +22,8 @@ use client::{
 use git::{RepoActions, nostr_url::NostrUrlDecoded};
 use ngit::{
     client::{self, Params},
-    git::{self, utils::set_git_timeout},
     get_dirs,
+    git::{self, utils::set_git_timeout},
     login::existing::load_existing_login,
     utils::read_line,
 };
@@ -261,25 +261,25 @@ async fn process_args() -> Result<Option<(NostrUrlDecoded, Repo)>> {
         [remote_name, nostr_remote_url] => (Some(remote_name.as_str()), nostr_remote_url.as_str()),
         [nostr_remote_url] => (None, nostr_remote_url.as_str()),
         _ => {
-        println!("nostr plugin for git");
-        println!("Usage:");
-        println!(
-            " - clone a nostr repository, or add as a remote, by using the url format nostr://npub123/identifier"
-        );
-        println!(
-            " - remote branches beginning with `pr/` are open PRs from contributors; `ngit list` can be used to view all PRs"
-        );
-        println!(
-            " - to open a PR, push a branch with the prefix `pr/` or use `ngit send` for advanced options"
-        );
-        println!(" - set PR title/description via push options:");
-        println!("     git push -o 'title=My PR' -o 'description=Details' -u origin pr/branch");
-        println!("   for multiline descriptions, use \\n:");
-        println!(
-            "     git push -o 'title=My PR' -o 'description=line1\\n\\nline2' -u origin pr/branch"
-        );
-        println!("- publish a repository to nostr with `ngit init`");
-        return Ok(None);
+            println!("nostr plugin for git");
+            println!("Usage:");
+            println!(
+                " - clone a nostr repository, or add as a remote, by using the url format nostr://npub123/identifier"
+            );
+            println!(
+                " - remote branches beginning with `pr/` are open PRs from contributors; `ngit list` can be used to view all PRs"
+            );
+            println!(
+                " - to open a PR, push a branch with the prefix `pr/` or use `ngit send` for advanced options"
+            );
+            println!(" - set PR title/description via push options:");
+            println!("     git push -o 'title=My PR' -o 'description=Details' -u origin pr/branch");
+            println!("   for multiline descriptions, use \\n:");
+            println!(
+                "     git push -o 'title=My PR' -o 'description=line1\\n\\nline2' -u origin pr/branch"
+            );
+            println!("- publish a repository to nostr with `ngit init`");
+            return Ok(None);
         }
     };
 
