@@ -6,8 +6,12 @@
 
 use core::str;
 use std::{
+    collections::hash_map::DefaultHasher,
     collections::HashSet,
-    env, io,
+    env,
+    fs::create_dir_all,
+    hash::{Hash, Hasher},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -19,6 +23,7 @@ use git::{RepoActions, nostr_url::NostrUrlDecoded};
 use ngit::{
     client::{self, Params},
     git::{self, utils::set_git_timeout},
+    get_dirs,
     login::existing::load_existing_login,
     utils::read_line,
 };
@@ -252,7 +257,10 @@ async fn process_args() -> Result<Option<(NostrUrlDecoded, Repo)>> {
         return Ok(None);
     }
 
-    let ([_, nostr_remote_url] | [nostr_remote_url]) = args.as_slice() else {
+    let (remote_name, nostr_remote_url) = match args.as_slice() {
+        [remote_name, nostr_remote_url] => (Some(remote_name.as_str()), nostr_remote_url.as_str()),
+        [nostr_remote_url] => (None, nostr_remote_url.as_str()),
+        _ => {
         println!("nostr plugin for git");
         println!("Usage:");
         println!(
@@ -272,17 +280,48 @@ async fn process_args() -> Result<Option<(NostrUrlDecoded, Repo)>> {
         );
         println!("- publish a repository to nostr with `ngit init`");
         return Ok(None);
+        }
     };
 
-    let git_repo = Repo::from_path(&PathBuf::from(
-        std::env::var("GIT_DIR").context("git should set GIT_DIR when remote helper is called")?,
-    ))?;
+    let git_repo = repo_for_remote_helper(
+        remote_name,
+        nostr_remote_url,
+        &std::env::var("GIT_DIR").context("git should set GIT_DIR when remote helper is called")?,
+    )?;
 
     let decoded_nostr_url = NostrUrlDecoded::parse_and_resolve(nostr_remote_url, &Some(&git_repo))
         .await
         .context("invalid nostr url")?;
 
     Ok(Some((decoded_nostr_url, git_repo)))
+}
+
+fn repo_for_remote_helper(
+    remote_name: Option<&str>,
+    nostr_remote_url: &str,
+    git_dir: &str,
+) -> Result<Repo> {
+    if remote_name.is_some_and(|name| name == nostr_remote_url) {
+        return anonymous_remote_helper_repo(nostr_remote_url);
+    }
+
+    Repo::from_path(&PathBuf::from(git_dir))
+}
+
+fn anonymous_remote_helper_repo(nostr_remote_url: &str) -> Result<Repo> {
+    let mut hasher = DefaultHasher::new();
+    nostr_remote_url.hash(&mut hasher);
+    let repo_path = get_dirs()?
+        .cache_dir()
+        .join("anonymous-remote-helper")
+        .join(format!("{:x}-{}", hasher.finish(), std::process::id()));
+
+    create_dir_all(&repo_path)?;
+    if !repo_path.join(".git").exists() {
+        git2::Repository::init(&repo_path)?;
+    }
+
+    Repo::from_path(&repo_path)
 }
 
 async fn fetching_with_report_for_helper(

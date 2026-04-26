@@ -76,6 +76,65 @@ mod without_state_announcement {
         cli_tester_handle.join().unwrap()?;
         Ok(())
     }
+
+    #[tokio::test]
+    #[serial]
+    async fn git_ls_remote_from_empty_directory_uses_anonymous_helper_repo() -> Result<()> {
+        let source_git_repo = prep_git_repo()?;
+        std::fs::write(source_git_repo.dir.join("commit.md"), "some content")?;
+        let main_commit_id = source_git_repo.stage_and_commit("commit.md")?;
+
+        source_git_repo.create_branch("vnext")?;
+        source_git_repo.checkout("vnext")?;
+        std::fs::write(source_git_repo.dir.join("vnext.md"), "some content")?;
+        let vnext_commit_id = source_git_repo.stage_and_commit("vnext.md")?;
+        source_git_repo.checkout("main")?;
+
+        let empty_dir = current_dir()?.join(format!("tmpgit-ls-remote{}", rand::random::<u64>()));
+        std::fs::create_dir(&empty_dir)?;
+        let nostr_remote_url = get_nostr_remote_url()?;
+
+        let events = vec![
+            generate_test_key_1_metadata_event("fred"),
+            generate_test_key_1_relay_list_event(),
+            generate_repo_ref_event_with_git_server(vec![
+                source_git_repo.dir.to_str().unwrap().to_string(),
+            ]),
+        ];
+        let (mut r51, mut r52, mut r53, mut r55, mut r56, mut r57) = (
+            Relay::new(8051, None, None),
+            Relay::new(8052, None, None),
+            Relay::new(8053, None, None),
+            Relay::new(8055, None, None),
+            Relay::new(8056, None, None),
+            Relay::new(8057, None, None),
+        );
+        r51.events = events.clone();
+        r55.events = events;
+
+        let cli_tester_handle = std::thread::spawn(move || -> Result<()> {
+            let mut p =
+                CliTester::new_git_with_remote_helper_from_dir(&empty_dir, ["ls-remote", &nostr_remote_url]);
+            let res = p.expect_end_eventually()?;
+            for p in [51, 52, 53, 55, 56, 57] {
+                relay::shutdown_relay(8000 + p)?;
+            }
+            assert!(res.contains(&format!("{main_commit_id}\trefs/heads/main")));
+            assert!(res.contains(&format!("{vnext_commit_id}\trefs/heads/vnext")));
+            Ok(())
+        });
+
+        let _ = join!(
+            r51.listen_until_close(),
+            r52.listen_until_close(),
+            r53.listen_until_close(),
+            r55.listen_until_close(),
+            r56.listen_until_close(),
+            r57.listen_until_close(),
+        );
+        cli_tester_handle.join().unwrap()?;
+        Ok(())
+    }
 }
 mod with_state_announcement {
 
