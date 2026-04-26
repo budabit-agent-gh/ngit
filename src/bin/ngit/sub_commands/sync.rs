@@ -417,7 +417,7 @@ fn identify_missing_refs(git_repo: &Repo, state: &HashMap<String, String>) -> Ve
             });
 
             if !exist && !oid_exists_as_tag {
-                missing_oids.push(tip.to_string());
+                missing_oids.push(tip.clone());
             }
         }
     }
@@ -447,7 +447,7 @@ fn fetch_missing_refs(
                 for oid in &required_oids {
                     if state.values().any(|v| v.eq(oid)) {
                         oids_on_remote
-                            .entry(url.to_string())
+                            .entry(url.clone())
                             .or_default()
                             .push(oid.clone());
                     }

@@ -215,7 +215,7 @@ pub async fn launch(id: &str, squash: bool, offline: bool) -> Result<()> {
                     })
                     .collect::<Vec<Tag>>(),
                 vec![Tag::from_standardized(nostr::TagStandard::Reference(
-                    repo_ref.root_commit.to_string(),
+                    repo_ref.root_commit.clone(),
                 ))],
             ]
             .concat(),
