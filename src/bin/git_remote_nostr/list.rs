@@ -150,26 +150,34 @@ async fn get_open_and_draft_proposals_state(
     // without trusting commit_id we must apply each patch which requires the oid of
     // the parent so we much do a fetch
 
-    for (git_server_url, (oids_from_git_servers, is_grasp_server)) in remote_states {
-        if fetch_from_git_server(
-            git_repo,
-            &oids_from_git_servers
-                .values()
-                .filter(|v| !v.starts_with("ref: "))
-                .cloned()
-                .collect::<Vec<String>>(),
-            git_server_url,
-            &repo_ref.to_nostr_git_url(&None),
-            term,
-            *is_grasp_server,
-        )
-        .is_ok()
-        {
-            break;
+    let open_and_draft_proposals = get_open_or_draft_proposals(git_repo, repo_ref).await?;
+
+    let needs_patch_history_prefetch = open_and_draft_proposals.values().any(|(_, events)| {
+        !events
+            .iter()
+            .any(|e| e.kind.eq(&KIND_PULL_REQUEST) || e.kind.eq(&KIND_PULL_REQUEST_UPDATE))
+    });
+
+    if needs_patch_history_prefetch {
+        for (git_server_url, (oids_from_git_servers, is_grasp_server)) in remote_states {
+            if fetch_from_git_server(
+                git_repo,
+                &oids_from_git_servers
+                    .values()
+                    .filter(|v| !v.starts_with("ref: "))
+                    .cloned()
+                    .collect::<Vec<String>>(),
+                git_server_url,
+                &repo_ref.to_nostr_git_url(&None),
+                term,
+                *is_grasp_server,
+            )
+            .is_ok()
+            {
+                break;
+            }
         }
     }
-
-    let open_and_draft_proposals = get_open_or_draft_proposals(git_repo, repo_ref).await?;
 
     // Collect PR/PR-update tip OIDs that are still missing after the bulk prefetch.
     // We borrow proposals here so we can move them in the state-building loop
