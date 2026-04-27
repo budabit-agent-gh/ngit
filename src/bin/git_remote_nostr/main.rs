@@ -6,8 +6,7 @@
 
 use core::str;
 use std::{
-    collections::HashSet,
-    collections::hash_map::DefaultHasher,
+    collections::{HashSet, hash_map::DefaultHasher},
     env,
     fs::create_dir_all,
     hash::{Hash, Hasher},
